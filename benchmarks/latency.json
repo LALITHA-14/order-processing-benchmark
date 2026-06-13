@@ -1,0 +1,10 @@
+[
+  {
+    "order_id": "ORD001",
+    "latency_ns": 2100000
+  },
+  {
+    "order_id": "ORD002",
+    "latency_ns": 1900000
+  }
+]

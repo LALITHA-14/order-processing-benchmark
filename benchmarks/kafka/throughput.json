@@ -1,0 +1,5 @@
+{
+  "message_size": "1KB",
+  "messages_sent": 100000,
+  "throughput_mps": 120000
+}
