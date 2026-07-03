@@ -1,61 +1,74 @@
-require("dotenv").config();
-
 const { Kafka } = require("kafkajs");
 const amqp = require("amqplib");
 
 const kafka = new Kafka({
- brokers:[process.env.KAFKA_BOOTSTRAP_SERVERS]
+  clientId: "order-producer",
+  brokers: ["kafka:9092"]
 });
 
 const producer = kafka.producer();
 
-async function start(){
+const RABBIT_URL = process.env.RABBITMQ_URL;
 
- await producer.connect();
+async function initKafka() {
+  const admin = kafka.admin();
+  await admin.connect();
 
- const rabbitConn =
- await amqp.connect(process.env.RABBITMQ_URL);
+  await admin.createTopics({
+    topics: [{
+      topic: "orders",
+      numPartitions: 3,
+      replicationFactor: 1
+    }]
+  });
 
- const channel =
- await rabbitConn.createChannel();
+  await admin.disconnect();
+}
 
- await channel.assertExchange(
-   "order-exchange",
-   "direct",
-   { durable:true }
- );
+async function sendKafka(order) {
+  await producer.send({
+    topic: "orders",
+    messages: [{
+      key: order.order_id,
+      value: JSON.stringify(order)
+    }]
+  });
+}
 
- setInterval(async ()=>{
+async function sendRabbit(order) {
+  const conn = await amqp.connect(RABBIT_URL);
+  const ch = await conn.createChannel();
 
-   const order = {
-      order_id:"ORD-"+Date.now(),
-      user_id:"USR-1",
-      product_id:"P-1",
-      amount:100,
-      timestamp:Date.now(),
-      produced_at:process.hrtime.bigint().toString()
-   };
+  await ch.assertExchange("order-exchange", "direct", { durable: true });
 
-   await producer.send({
-      topic:"orders",
-      messages:[
-        {
-          key:order.order_id,
-          value:JSON.stringify(order)
-        }
-      ]
-   });
+  ch.publish(
+    "order-exchange",
+    "order.created",
+    Buffer.from(JSON.stringify(order))
+  );
 
-   channel.publish(
-      "order-exchange",
-      "order.created",
-      Buffer.from(JSON.stringify(order))
-   );
+  setTimeout(() => conn.close(), 500);
+}
 
-   console.log("Order Published");
+async function start() {
+  await initKafka();
+  await producer.connect();
 
- },1000);
+  setInterval(async () => {
+    const order = {
+      order_id: String(Date.now()),
+      user_id: "u1",
+      product_id: "p1",
+      amount: Math.random() * 100,
+      timestamp: Date.now(),
+      produced_at: process.hrtime.bigint().toString()
+    };
 
+    await sendKafka(order);
+    await sendRabbit(order);
+
+    console.log("Produced:", order.order_id);
+  }, 500);
 }
 
 start();

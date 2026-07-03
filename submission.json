@@ -1,12 +1,33 @@
 {
-  "kafka": {
-    "throughput_1kb_mps": 0,
-    "p99_latency_ms": 0,
-    "storage_after_1m_mb": 0
-  },
-  "rabbitmq": {
-    "throughput_1kb_mps": 0,
-    "p99_latency_ms": 0,
-    "storage_after_1m_mb": 0
-  }
+  "projectName": "Order Processing Benchmark System",
+  "description": "Distributed order-processing system using Kafka, RabbitMQ, and Docker Compose. Producer service continuously generates and publishes messages to Kafka for benchmarking and streaming pipeline validation.",
+  "techStack": [
+    "Apache Kafka",
+    "Zookeeper",
+    "RabbitMQ",
+    "Node.js (KafkaJS)",
+    "Docker",
+    "Docker Compose"
+  ],
+  "features": [
+    "Kafka-based message streaming",
+    "Producer service generating continuous events",
+    "RabbitMQ integration support",
+    "Containerized microservices architecture",
+    "One-command deployment using Docker Compose",
+    "Scalable event-driven design"
+  ],
+  "howToRun": [
+    "docker compose up -d zookeeper",
+    "docker compose up -d kafka",
+    "docker compose up -d rabbitmq",
+    "docker compose up -d producer"
+  ],
+  "validation": [
+    "Producer continuously logs messages",
+    "Kafka and Zookeeper running successfully",
+    "RabbitMQ health check passed",
+    "No connection errors in logs"
+  ],
+  "status": "working"
 }

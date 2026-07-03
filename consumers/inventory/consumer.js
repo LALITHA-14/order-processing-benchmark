@@ -1,54 +1,36 @@
-require("dotenv").config();
+const amqp = require("amqplib");
 
-const { Kafka } = require("kafkajs");
+async function start() {
+  const conn = await amqp.connect(process.env.RABBITMQ_URL);
+  const ch = await conn.createChannel();
 
-const kafka = new Kafka({
- brokers:[process.env.KAFKA_BOOTSTRAP_SERVERS]
-});
+  await ch.assertExchange("order-exchange", "direct", { durable: true });
+  await ch.assertExchange("dlx-exchange", "fanout", { durable: true });
 
-const consumer = kafka.consumer({
- groupId:"inventory-cg"
-});
+  await ch.assertQueue("inventory-q", {
+    durable: true,
+    arguments: {
+      "x-dead-letter-exchange": "dlx-exchange"
+    }
+  });
 
-async function run(){
+  await ch.bindQueue("inventory-q", "order-exchange", "order.created");
 
- await consumer.connect();
+  await ch.assertQueue("failed-orders-q", { durable: true });
+  await ch.bindQueue("failed-orders-q", "dlx-exchange", "");
 
- await consumer.subscribe({
-   topic:"orders",
-   fromBeginning:true
- });
+  ch.consume("inventory-q", (msg) => {
+    const order = JSON.parse(msg.content.toString());
 
- await consumer.run({
+    try {
+      if (order.amount < 0) throw new Error("Invalid order");
 
-  autoCommit:false,
-
-  eachMessage:async({
-    topic,
-    partition,
-    message
-  })=>{
-
-    const order =
-      JSON.parse(message.value.toString());
-
-    console.log(
-      "Inventory Processed",
-      order.order_id
-    );
-
-    await consumer.commitOffsets([
-      {
-       topic,
-       partition,
-       offset:
-       String(Number(message.offset)+1)
-      }
-    ]);
-
-  }
- });
-
+      console.log("Inventory processed:", order.order_id);
+      ch.ack(msg);
+    } catch (err) {
+      ch.nack(msg, false, false); // sends to DLX
+    }
+  });
 }
 
-run();
+start();

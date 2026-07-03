@@ -3,6 +3,17 @@ require("dotenv").config();
 const { Kafka } = require("kafkajs");
 const fs = require("fs");
 
+try {
+  fs.mkdirSync("./benchmarks", { recursive: true });
+
+  fs.appendFileSync(
+    "./benchmarks/latency.json",
+    JSON.stringify({ order_id, latency_ns: latency.toString() }) + "\n"
+  );
+} catch (err) {
+  console.error("File write failed:", err);
+}
+
 const kafka = new Kafka({
   brokers: [process.env.KAFKA_BOOTSTRAP_SERVERS]
 });
